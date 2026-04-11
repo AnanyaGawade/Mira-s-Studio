@@ -15,9 +15,10 @@ function Services() {
   // ✅ PAGINATION
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
+  const API = "https://mira-s-studio.onrender.com";
 
   useEffect(() => {
-    fetch("http://localhost:5000/services")
+    fetch(`${API}/services`)
       .then(res => res.json())
       .then(data => {
         let finalData = Array.isArray(data) ? data : [];

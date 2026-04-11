@@ -9,9 +9,10 @@ function ServiceDetail() {
 
   const [data, setData] = useState(null);
   const serviceName = decodeURIComponent(name);
+  const API = "https://mira-s-studio.onrender.com";
 
   useEffect(() => {
-    fetch(`http://localhost:5000/service/${encodeURIComponent(serviceName)}`)
+    fetch(`${API}/service/${encodeURIComponent(serviceName)}`)
       .then(res => res.json())
       .then(setData)
       .catch(() => {
