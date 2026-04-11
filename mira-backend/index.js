@@ -7,24 +7,25 @@ const { Pool } = require("pg");
 const app = express();
 
 // ===== MIDDLEWARE =====
-app.use(cors());
+app.use(cors({
+  origin: "*"   // allow frontend (Vercel)
+}));
 app.use(express.json());
 
 // ===== DATABASE CONNECTION =====
 const pool = new Pool({
-  user: "postgres",
-  host: "localhost",
-  database: "mira_beauty",
-  password: "root", // ← replace with your PostgreSQL password
-  port: 5432,
+  connectionString: process.env.DATABASE_URL,  // ✅ from Render ENV
+  ssl: {
+    rejectUnauthorized: false,
+  },
 });
 
 // Test DB connection
 pool.connect((err) => {
   if (err) {
-    console.error("Database connection error:", err);
+    console.error("❌ Database connection error:", err);
   } else {
-    console.log("Connected to PostgreSQL");
+    console.log("✅ Connected to PostgreSQL");
   }
 });
 
@@ -40,7 +41,6 @@ app.post("/signup", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Check if user exists
     const userCheck = await pool.query(
       "SELECT * FROM users WHERE email=$1",
       [email]
@@ -50,10 +50,8 @@ app.post("/signup", async (req, res) => {
       return res.status(400).json({ message: "User already exists" });
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Insert user
     await pool.query(
       "INSERT INTO users(email, password) VALUES($1, $2)",
       [email, hashedPassword]
@@ -71,7 +69,6 @@ app.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Check user
     const result = await pool.query(
       "SELECT * FROM users WHERE email=$1",
       [email]
@@ -83,14 +80,12 @@ app.post("/login", async (req, res) => {
 
     const user = result.rows[0];
 
-    // Compare password
     const isValid = await bcrypt.compare(password, user.password);
 
     if (!isValid) {
       return res.status(400).json({ message: "Invalid password" });
     }
 
-    // Generate token
     const token = jwt.sign(
       { id: user.id, email: user.email },
       "SECRET_KEY",
@@ -107,14 +102,15 @@ app.post("/login", async (req, res) => {
   }
 });
 
-// ===== PROTECTED ROUTE EXAMPLE =====
-app.get("/profile", async (req, res) => {
+// ===== PROFILE =====
+app.get("/profile", (req, res) => {
   res.json({ message: "Protected route working" });
 });
 
+// ===== GET ALL SERVICES =====
 app.get("/services", async (req, res) => {
   try {
-    const result = await pool.query("SELECT * FROM services"); // ✅ FIXED
+    const result = await pool.query("SELECT * FROM services");
     res.json(result.rows);
   } catch (err) {
     console.error(err);
@@ -122,9 +118,10 @@ app.get("/services", async (req, res) => {
   }
 });
 
+// ===== GET SINGLE SERVICE =====
 app.get("/service/:name", async (req, res) => {
   try {
-    const { name } = req.params;
+    const name = decodeURIComponent(req.params.name); // ✅ fix for spaces
 
     const result = await pool.query(
       "SELECT * FROM services WHERE name = $1",
@@ -135,7 +132,7 @@ app.get("/service/:name", async (req, res) => {
       return res.status(404).json({ message: "Service not found" });
     }
 
-    res.json(result.rows[0]); // ✅ returns description from DB
+    res.json(result.rows[0]); // includes description, category etc
   } catch (err) {
     console.error(err);
     res.status(500).send("Server error");
@@ -143,7 +140,8 @@ app.get("/service/:name", async (req, res) => {
 });
 
 // ===== START SERVER =====
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
+
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`🚀 Server running on port ${PORT}`);
 });
